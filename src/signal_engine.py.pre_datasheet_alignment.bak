@@ -1,0 +1,234 @@
+"""Brochure-informed synthetic vibration engine for the TMFSS digital twin.
+
+The model is intentionally labelled synthetic. The PDF brochure does not supply
+raw sampled waveforms, bearing geometry, gear tooth counts, or blade counts.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from scipy.stats import kurtosis
+
+SAMPLE_RATE = 10_000
+DURATION_SECONDS = 1.0
+REFERENCE_RPMS = [1000, 1500, 2000, 2500]
+
+# Descriptions reflect the TMFSS Macro brochure's experiment/fault coverage.
+FAULTS: list[dict[str, str]] = [
+    {"id": "healthy", "label": "Healthy", "group": "Reference plots", "description": "Baseline condition with low shaft harmonics and background noise."},
+    {"id": "single_plane_unbalance", "label": "Unbalance — single plane", "group": "Reference plots", "description": "Dominant 1× shaft-frequency component."},
+    {"id": "different_plane_unbalance", "label": "Unbalance — different / dual plane", "group": "Reference plots", "description": "Phase-shifted 1× response with additional harmonic content."},
+    {"id": "misalignment", "label": "Shaft misalignment", "group": "Brochure experiments", "description": "Elevated 2× response with 1× and 3× harmonic content."},
+    {"id": "bent_shaft", "label": "Bent shaft", "group": "Brochure experiments", "description": "Strong rotational component plus harmonics."},
+    {"id": "cracked_shaft", "label": "Cracked shaft", "group": "Brochure experiments", "description": "Illustrative subharmonic and harmonic components."},
+    {"id": "foundation_looseness", "label": "Foundation / mechanical looseness", "group": "Brochure experiments", "description": "Impact-like vibration with a damped high-frequency response."},
+    {"id": "bearing_fault", "label": "Bearing fault", "group": "Brochure experiments", "description": "Periodic impact and resonance proxy; actual defect frequency needs bearing geometry."},
+    {"id": "bearing_wear", "label": "Bearing wear / clearance", "group": "Brochure experiments", "description": "Increased impact activity and broadband energy; illustrative only."},
+    {"id": "rubbing", "label": "Rotor rubbing", "group": "Brochure experiments", "description": "Nonlinear, clipped rotational response with harmonics."},
+    {"id": "belt_misalignment", "label": "Belt drive / belt misalignment", "group": "Brochure experiments", "description": "Rotational modulation sidebands; belt geometry is not provided."},
+    {"id": "gearbox_fault", "label": "Gearbox fault", "group": "Brochure experiments", "description": "Illustrative gear-mesh tone with rotational sidebands; tooth count is assumed."},
+    {"id": "blade_pass", "label": "Blade pass / eccentric blade", "group": "Brochure experiments", "description": "Blade-pass tone; a six-blade example is assumed until the actual count is known."},
+    {"id": "motor_electrical_fault", "label": "Induction motor electrical fault", "group": "Brochure experiments", "description": "Simple 50 Hz supply-related component and sidebands, not a motor-specific diagnosis."},
+    {"id": "pump_cavitation", "label": "Pump cavitation", "group": "Brochure experiments", "description": "Broadband noise with intermittent bursts; illustrative signal only."},
+    {"id": "reciprocating_mechanism", "label": "Reciprocating mechanism", "group": "Brochure experiments", "description": "Repeated impacts at a proxy cycle rate with harmonics."},
+    {"id": "shaft_resonance", "label": "Shaft resonance (demonstration)", "group": "Brochure experiments", "description": "Amplified response around a demo mode; real natural frequency must be measured."},
+]
+FAULT_BY_ID = {fault["id"]: fault for fault in FAULTS}
+
+
+@dataclass
+class SimulationResult:
+    waveform: dict[str, list[float]]
+    spectrum: dict[str, list[float]]
+    metrics: dict[str, float]
+    metadata: dict[str, Any]
+    dataframe: pd.DataFrame
+
+
+def _tone(t: np.ndarray, hz: float, amplitude: float, phase: float = 0.0) -> np.ndarray:
+    return amplitude * np.sin(2.0 * np.pi * hz * t + phase)
+
+
+def _add_impacts(
+    signal: np.ndarray,
+    t: np.ndarray,
+    repetition_hz: float,
+    amplitude: float,
+    resonance_hz: float = 1200.0,
+    decay_s: float = 0.004,
+) -> None:
+    """Add an idealised train of damped resonant impacts in-place."""
+    if repetition_hz <= 0:
+        return
+    n = len(signal)
+    fs = SAMPLE_RATE
+    impact_len = max(2, min(int(decay_s * fs), n))
+    tau = np.arange(impact_len) / fs
+    pulse = amplitude * np.exp(-tau / max(decay_s / 3.0, 1e-5)) * np.sin(2 * np.pi * resonance_hz * tau)
+    impact_times = np.arange(0.03, t[-1] if len(t) else 0, 1.0 / repetition_hz)
+    for impact_time in impact_times:
+        start = int(round(impact_time * fs))
+        end = min(n, start + impact_len)
+        if end > start:
+            signal[start:end] += pulse[: end - start]
+
+
+def simulate_signal(fault: str, rpm: int, seed: int | None = None) -> SimulationResult:
+    if fault not in FAULT_BY_ID:
+        raise ValueError(f"Unsupported fault category: {fault}")
+    if isinstance(rpm, bool) or not isinstance(rpm, (int, np.integer)) or not 1000 <= int(rpm) <= 5000:
+        raise ValueError("RPM must be an integer from 1000 to 5000, per the brochure's maximum speed.")
+
+    rpm = int(rpm)
+    shaft_hz = rpm / 60.0
+    n = int(SAMPLE_RATE * DURATION_SECONDS)
+    t = np.arange(n, dtype=float) / SAMPLE_RATE
+    if seed is None:
+        seed = 42 + rpm + sum(ord(char) for char in fault)
+    rng = np.random.default_rng(seed)
+
+    # Background levels are arbitrary units chosen for display scale, not calibrated machine values.
+    x = _tone(t, shaft_hz, 0.014)
+    x += _tone(t, 2 * shaft_hz, 0.006, 0.25)
+    x += rng.normal(0.0, 0.018, n)
+
+    if fault == "single_plane_unbalance":
+        x += _tone(t, shaft_hz, 0.050, 0.15)
+    elif fault == "different_plane_unbalance":
+        x += _tone(t, shaft_hz, 0.043, np.deg2rad(35))
+        x += _tone(t, 2 * shaft_hz, 0.025, np.deg2rad(-20))
+    elif fault == "misalignment":
+        x += _tone(t, shaft_hz, 0.018)
+        x += _tone(t, 2 * shaft_hz, 0.048, 0.3)
+        x += _tone(t, 3 * shaft_hz, 0.010, 0.8)
+    elif fault == "bent_shaft":
+        x += _tone(t, shaft_hz, 0.043, 0.2)
+        x += _tone(t, 2 * shaft_hz, 0.024, 0.5)
+    elif fault == "cracked_shaft":
+        x += _tone(t, 0.5 * shaft_hz, 0.013, 0.4)
+        x += _tone(t, shaft_hz, 0.025, 0.2)
+        x += _tone(t, 2 * shaft_hz, 0.018, 0.6)
+    elif fault == "foundation_looseness":
+        _add_impacts(x, t, 2 * shaft_hz, 0.050, resonance_hz=850, decay_s=0.006)
+        x += _tone(t, 0.5 * shaft_hz, 0.008)
+    elif fault == "bearing_fault":
+        # Proxy repetition rate only; actual BPFO/BPFI/BSF needs bearing dimensions and rolling-element count.
+        _add_impacts(x, t, 4.5 * shaft_hz, 0.050, resonance_hz=1200, decay_s=0.003)
+    elif fault == "bearing_wear":
+        _add_impacts(x, t, 3.5 * shaft_hz, 0.030, resonance_hz=1450, decay_s=0.005)
+        x += rng.normal(0.0, 0.009, n)
+    elif fault == "rubbing":
+        rub = np.sin(2 * np.pi * shaft_hz * t)
+        x += 0.035 * np.maximum(rub, -0.15)
+        x += _tone(t, 2 * shaft_hz, 0.024)
+    elif fault == "belt_misalignment":
+        belt_proxy = max(0.5, shaft_hz * 0.5)
+        x += 0.043 * np.sin(2 * np.pi * shaft_hz * t) * (1 + 0.45 * np.sin(2 * np.pi * belt_proxy * t))
+        x += _tone(t, 2 * shaft_hz, 0.012)
+    elif fault == "gearbox_fault":
+        # Assumed 20-tooth illustrative mesh proxy; not an estimate of the user's gearbox.
+        mesh_hz = min(20 * shaft_hz, 0.40 * SAMPLE_RATE)
+        x += _tone(t, mesh_hz, 0.035)
+        x += _tone(t, max(1.0, mesh_hz - shaft_hz), 0.012, 0.4)
+        x += _tone(t, min(mesh_hz + shaft_hz, 0.49 * SAMPLE_RATE), 0.012, 0.8)
+    elif fault == "blade_pass":
+        blade_count_assumption = 6
+        x += _tone(t, blade_count_assumption * shaft_hz, 0.035)
+        x += _tone(t, 2 * blade_count_assumption * shaft_hz, 0.010)
+    elif fault == "motor_electrical_fault":
+        # Brochure lists 50 Hz input supply; components below are a simplified demonstration, not fault diagnosis.
+        x += _tone(t, 50.0, 0.027, 0.3)
+        for sideband in (max(1.0, 50 - 2 * shaft_hz), min(50 + 2 * shaft_hz, 0.49 * SAMPLE_RATE)):
+            x += _tone(t, sideband, 0.009, 0.5)
+    elif fault == "pump_cavitation":
+        highpass_like_noise = rng.normal(0.0, 0.034, n)
+        envelope = 0.35 + 0.65 * (np.sin(2 * np.pi * 4 * shaft_hz * t) > 0)
+        x += highpass_like_noise * envelope
+        _add_impacts(x, t, 5 * shaft_hz, 0.020, resonance_hz=1800, decay_s=0.002)
+    elif fault == "reciprocating_mechanism":
+        _add_impacts(x, t, 2 * shaft_hz, 0.035, resonance_hz=650, decay_s=0.008)
+        x += _tone(t, 2 * shaft_hz, 0.018)
+    elif fault == "shaft_resonance":
+        # Demonstration mode at 60 Hz, supplied as a placeholder rather than a measured natural frequency.
+        demo_mode_hz = 60.0
+        x += _tone(t, demo_mode_hz, 0.045)
+        x += _tone(t, shaft_hz, 0.025)
+
+    # Remove the small DC offset introduced by the nonlinear rubbing example.
+    x = x - np.mean(x)
+    rms = float(np.sqrt(np.mean(x**2)))
+    peak = float(np.max(np.abs(x)))
+    crest_factor = float(peak / rms) if rms > 0 else 0.0
+    kurt = float(kurtosis(x, fisher=False, bias=False)) if len(x) > 4 else 0.0
+
+    freq = np.fft.rfftfreq(n, d=1.0 / SAMPLE_RATE)
+    amp = (2.0 / n) * np.abs(np.fft.rfft(x))
+    if len(amp) > 0:
+        amp[0] *= 0.5
+    positive_amp = amp.copy()
+    if len(positive_amp):
+        positive_amp[0] = 0.0
+    dominant_idx = int(np.argmax(positive_amp)) if len(positive_amp) else 0
+    dominant_hz = float(freq[dominant_idx]) if len(freq) else 0.0
+
+    def order_amplitude(order: float) -> float:
+        idx = int(np.argmin(np.abs(freq - order * shaft_hz)))
+        return float(amp[idx])
+
+    dataframe = pd.DataFrame({
+        "time_s": t,
+        "vibration_arbitrary_units": x,
+        "rpm": rpm,
+        "shaft_frequency_hz": shaft_hz,
+        "condition": fault,
+    })
+
+    # Keep charts responsive: 1,250 waveform points and about 1,334 spectrum points.
+    waveform_step = max(1, len(t) // 1250)
+    spectrum_mask = freq <= 2000
+    selected_freq = freq[spectrum_mask][::3]
+    selected_amp = amp[spectrum_mask][::3]
+
+    ref_supported = fault in {"healthy", "single_plane_unbalance", "different_plane_unbalance"} and rpm in REFERENCE_RPMS
+    reference_note = (
+        "This condition and RPM appear in the supplied vibration-plot document, but this waveform is still synthetic because raw samples were not supplied."
+        if ref_supported else
+        "Synthetic demonstration only; no matching raw reference waveform was supplied."
+    )
+
+    return SimulationResult(
+        waveform={"time": t[::waveform_step].round(6).tolist(), "value": x[::waveform_step].round(6).tolist()},
+        spectrum={"frequency": selected_freq.round(3).tolist(), "amplitude": selected_amp.round(7).tolist()},
+        metrics={
+            "rms": rms,
+            "peak": peak,
+            "crest_factor": crest_factor,
+            "kurtosis": kurt,
+            "dominant_frequency_hz": dominant_hz,
+            "shaft_frequency_hz": shaft_hz,
+            "one_x_amplitude": order_amplitude(1.0),
+            "two_x_amplitude": order_amplitude(2.0),
+        },
+        metadata={
+            "fault": fault,
+            "fault_label": FAULT_BY_ID[fault]["label"],
+            "rpm": rpm,
+            "sample_rate_hz": SAMPLE_RATE,
+            "duration_s": DURATION_SECONDS,
+            "amplitude_units": "arbitrary units",
+            "model_basis": "synthetic physics-inspired signature",
+            "reference_supported": bool(ref_supported),
+            "reference_note": reference_note,
+            "assumptions": [
+                "The brochure supplies machine limits and experiment categories, not raw vibration samples.",
+                "Bearing defect frequency is a proxy until bearing geometry is supplied.",
+                "Gear mesh uses an illustrative 20-tooth assumption.",
+                "Blade-pass uses an illustrative six-blade assumption.",
+                "The resonance example uses a placeholder 60 Hz mode; it is not a measured natural frequency.",
+            ],
+        },
+        dataframe=dataframe,
+    )

@@ -1,0 +1,119 @@
+from pathlib import Path
+
+import cadquery as cq
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+ROOT = Path(__file__).resolve().parents[1]
+CAD_DIR = ROOT / "l"
+WEB_DIR = ROOT / "web"
+MESH_DIR = ROOT / "outputs" / "meshes"
+STEP_DIR = ROOT / "outputs" / "modified_step"
+
+PARTS = {
+    "FS_P1": "FS_P1.STEP",
+    "FS_P2": "FS_P2.STEP",
+    "FS_P3": "FS_P3.STEP",
+    "Motor": "Motor.STEP",
+    "Part4_FS": "Part4_FS.STEP",
+}
+
+app = FastAPI(title="TMFS Mini Digital Twin")
+MESH_DIR.mkdir(parents=True, exist_ok=True)
+STEP_DIR.mkdir(parents=True, exist_ok=True)
+
+app.mount("/meshes", StaticFiles(directory=MESH_DIR), name="meshes")
+
+
+class DimensionRequest(BaseModel):
+    part: str
+    x_length: float | None = None
+    y_length: float | None = None
+    z_length: float | None = None
+
+
+@app.get("/")
+def index():
+    return FileResponse(WEB_DIR / "viewer.html")
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "service": "TMFS Mini Digital Twin"}
+
+
+@app.post("/api/modify")
+def modify_dimensions(req: DimensionRequest):
+    if req.part not in PARTS:
+        raise HTTPException(400, "Select a supported individual component.")
+
+    targets = {
+        "x": req.x_length,
+        "y": req.y_length,
+        "z": req.z_length,
+    }
+
+    if all(value is None for value in targets.values()):
+        raise HTTPException(400, "Enter at least one target dimension.")
+
+    if any(value is not None and (value <= 0 or value > 100000)
+           for value in targets.values()):
+        raise HTTPException(400, "Dimensions must be positive and <= 100000.")
+
+    source = CAD_DIR / PARTS[req.part]
+
+    try:
+        shape = cq.importers.importStep(str(source)).val()
+        if shape.isNull():
+            raise ValueError("Imported geometry is empty.")
+
+        box = shape.BoundingBox()
+        old = {"x": box.xlen, "y": box.ylen, "z": box.zlen}
+        low = {"x": box.xmin, "y": box.ymin, "z": box.zmin}
+
+        scale = {
+            axis: targets[axis] / old[axis]
+                  if targets[axis] is not None else 1.0
+            for axis in ("x", "y", "z")
+        }
+
+        sx, sy, sz = scale["x"], scale["y"], scale["z"]
+        xmin, ymin, zmin = low["x"], low["y"], low["z"]
+
+        matrix = cq.Matrix([
+            [sx, 0,  0,  xmin * (1 - sx)],
+            [0,  sy, 0,  ymin * (1 - sy)],
+            [0,  0,  sz, zmin * (1 - sz)],
+            [0,  0,  0,  1],
+        ])
+
+        modified = shape.transformGeometry(matrix)
+        if modified.isNull():
+            raise ValueError("Transformation produced empty geometry.")
+
+        step_path = STEP_DIR / f"{req.part}_modified.STEP"
+        mesh_path = MESH_DIR / f"{req.part}_modified.stl"
+
+        modified.exportStep(str(step_path), unit="MM")
+        cq.exporters.export(modified, str(mesh_path))
+
+        result = modified.BoundingBox()
+        new = {"x": result.xlen, "y": result.ylen, "z": result.zlen}
+
+        return {
+            "status": "success",
+            "part": req.part,
+            "modified_name": f"{req.part}_modified",
+            "original_dimensions": old,
+            "new_dimensions": new,
+            "step_file": str(step_path.relative_to(ROOT)),
+        }
+
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            500, f"Dimension modification failed: {exc}"
+        ) from exc

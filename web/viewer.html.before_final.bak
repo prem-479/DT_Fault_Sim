@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TMFS Mini | Digital Twin</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #0b1018;
+      color: #e5edf7;
+      font: 14px system-ui, sans-serif;
+    }
+    header {
+      padding: 18px 24px;
+      background: #121b29;
+      border-bottom: 1px solid #263448;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    h1 { font-size: 18px; margin: 0; }
+    .muted { color: #92a4bc; font-size: 12px; }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 290px;
+      gap: 14px;
+      padding: 14px;
+    }
+    #viewport {
+      min-height: 70vh;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid #263448;
+      border-radius: 10px;
+      background: #0e1724;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    aside {
+      padding: 18px;
+      border: 1px solid #263448;
+      border-radius: 10px;
+      background: #121b29;
+    }
+    label { display: block; margin: 18px 0 8px; }
+    select, input, button {
+      width: 100%;
+      padding: 11px;
+      border-radius: 7px;
+      border: 1px solid #34465d;
+      background: #1b293b;
+      color: #e5edf7;
+    }
+    button { cursor: pointer; margin-top: 12px; }
+    button:hover { background: #263b55; }
+    .status { margin-top: 18px; line-height: 1.7; }
+    @media (max-width: 750px) {
+      main { grid-template-columns: 1fr; }
+      #viewport { min-height: 55vh; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>TMFS MINI / DIGITAL TWIN</h1>
+    <div class="muted">CAD Geometry Viewer · Prototype 0.1</div>
+  </div>
+  <div class="muted" id="status">Initialising viewer…</div>
+</header>
+
+<main>
+  <section id="viewport"></section>
+  <aside>
+    <h2>CAD inspection</h2>
+    <div class="muted">Select a STEP-derived mesh to inspect its geometry.</div>
+
+    <label for="part">Component</label>
+    <select id="part">
+      <option value="Fault_Simluator_Assembly">Full assembly</option>
+      <option value="FS_P1">FS_P1</option>
+      <option value="FS_P2">FS_P2</option>
+      <option value="FS_P3">FS_P3 — shaft-like part</option>
+      <option value="Motor">Motor</option>
+      <option value="Part4_FS">Part4_FS</option>
+    </select>
+
+    <button id="reset">Reset camera</button>
+    <section style="margin-top:20px;padding-top:16px;border-top:1px solid #263448">
+      <h3>Modify dimensions</h3>
+      <div class="muted">Blank fields keep their current extents.</div>
+
+      <label for="modifyPart">Source component</label>
+      <select id="modifyPart">
+        <option value="FS_P1">FS_P1</option>
+        <option value="FS_P2">FS_P2</option>
+        <option value="FS_P3">FS_P3 — shaft-like part</option>
+        <option value="Motor">Motor</option>
+        <option value="Part4_FS">Part4_FS</option>
+      </select>
+
+      <label for="targetX">Target X extent</label>
+      <input id="targetX" type="number" min="0.001" step="any" placeholder="Unchanged">
+
+      <label for="targetY">Target Y extent</label>
+      <input id="targetY" type="number" min="0.001" step="any" placeholder="Unchanged">
+
+      <label for="targetZ">Target Z extent</label>
+      <input id="targetZ" type="number" min="0.001" step="any" placeholder="Unchanged">
+
+      <button id="applyDimensions">Apply and preview</button>
+      <div class="muted" id="modifyStatus" style="margin-top:10px">
+        Original STEP files will not be overwritten.
+      </div>
+    </section>
+
+    <div class="status" id="details">Loading model…</div>
+
+    <p class="muted">
+      Drag to rotate · Scroll to zoom · Right-drag to pan.
+      Displayed geometry comes from exported STEP meshes.
+    </p>
+  </aside>
+</main>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const viewport = document.querySelector('#viewport');
+const status = document.querySelector('#status');
+const details = document.querySelector('#details');
+const selector = document.querySelector('#part');
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0e1724');
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100000);
+camera.position.set(250, 300, 450);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+viewport.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+scene.add(new THREE.HemisphereLight(0xdceaff, 0x344050, 2));
+
+const light = new THREE.DirectionalLight(0xffffff, 2.5);
+light.position.set(300, 500, 400);
+scene.add(light);
+
+const grid = new THREE.GridHelper(1000, 40, 0x34465d, 0x243348);
+scene.add(grid);
+
+const loader = new STLLoader();
+let currentMesh = null;
+
+function resize() {
+  const w = viewport.clientWidth;
+  const h = viewport.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(viewport);
+resize();
+
+function frameObject(object) {
+  const box = new THREE.Box3().setFromObject(object);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z, 1);
+
+  controls.target.copy(center);
+  camera.position.set(
+    center.x + maxDim * 1.2,
+    center.y + maxDim * 0.9,
+    center.z + maxDim * 1.5
+  );
+  camera.near = Math.max(maxDim / 10000, 0.01);
+  camera.far = maxDim * 100;
+  camera.updateProjectionMatrix();
+  controls.update();
+
+  details.innerHTML =
+    `X extent: ${size.x.toFixed(2)}<br>` +
+    `Y extent: ${size.y.toFixed(2)}<br>` +
+    `Z extent: ${size.z.toFixed(2)}<br>` +
+    `<span class="muted">Model units; unit system must be verified.</span>`;
+}
+
+function loadModel(name) {
+  status.textContent = `Loading ${name}…`;
+
+  loader.load(
+    `/meshes/${name}.stl?v=${Date.now()}`,
+    geometry => {
+      if (currentMesh) {
+        scene.remove(currentMesh);
+        currentMesh.geometry.dispose();
+        currentMesh.material.dispose();
+      }
+
+      geometry.computeVertexNormals();
+      currentMesh = new THREE.Mesh(
+        geometry,
+        new THREE.MeshStandardMaterial({
+          color: '#8da9c8',
+          metalness: 0.35,
+          roughness: 0.55,
+        })
+      );
+
+      scene.add(currentMesh);
+      frameObject(currentMesh);
+      status.textContent = `${name} loaded`;
+    },
+    undefined,
+    error => {
+      console.error(error);
+      status.textContent = `Could not load ${name}`;
+    }
+  );
+}
+
+selector.addEventListener('change', () => loadModel(selector.value));
+document.querySelector('#reset').addEventListener('click', () => {
+  if (currentMesh) frameObject(currentMesh);
+});
+
+
+document.querySelector('#applyDimensions').addEventListener('click', async () => {
+  const button = document.querySelector('#applyDimensions');
+  const message = document.querySelector('#modifyStatus');
+  const part = document.querySelector('#modifyPart').value;
+
+  const payload = { part };
+  const fields = [
+    ['targetX', 'x_length'],
+    ['targetY', 'y_length'],
+    ['targetZ', 'z_length'],
+  ];
+
+  let provided = 0;
+
+  for (const [inputId, key] of fields) {
+    const raw = document.querySelector('#' + inputId).value.trim();
+
+    if (raw !== '') {
+      const value = Number(raw);
+      if (!Number.isFinite(value) || value <= 0) {
+        message.textContent = 'Enter positive dimensions, or leave fields blank.';
+        return;
+      }
+      payload[key] = value;
+      provided++;
+    }
+  }
+
+  if (provided === 0) {
+    message.textContent = 'Enter at least one target dimension.';
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = 'Modifying geometry and exporting files…';
+
+  try {
+    const response = await fetch('/api/modify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.detail || 'Modification failed.');
+    }
+
+    const name = result.modified_name;
+    let option = [...selector.options].find(item => item.value === name);
+
+    if (!option) {
+      option = new Option(part + ' — modified', name);
+      selector.add(option);
+    }
+
+    selector.value = name;
+    loadModel(name);
+
+    const d = result.new_dimensions;
+    message.textContent =
+      `Exported ${result.step_file}. Actual extents: ` +
+      `X ${d.x.toFixed(3)}, Y ${d.y.toFixed(3)}, Z ${d.z.toFixed(3)}.`;
+  } catch (error) {
+    console.error(error);
+    message.textContent = 'Error: ' + error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+loadModel(selector.value);
+</script>
+</body>
+</html>

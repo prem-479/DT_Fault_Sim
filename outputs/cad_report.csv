@@ -1,0 +1,7 @@
+file,x_extent,y_extent,z_extent,solid_count,face_count,edge_count,stl_file
+FS_P1.STEP,60.0,96.87266777655994,10.000000199999999,1,32,90,outputs/meshes/FS_P1.stl
+FS_P2.STEP,70.0,70.0,15.0,1,49,138,outputs/meshes/FS_P2.stl
+FS_P3.STEP,15.0,15.0,500.0,1,4,6,outputs/meshes/FS_P3.stl
+Fault_Simluator_Assembly.STEP,199.2156797128331,161.88533875517317,756.321252616933,7,682,1867,outputs/meshes/Fault_Simluator_Assembly.stl
+Motor.STEP,240.0000001,160.0,190.8,1,553,1519,outputs/meshes/Motor.stl
+Part4_FS.STEP,39.99999999999999,39.99999999999999,30.0,1,6,12,outputs/meshes/Part4_FS.stl

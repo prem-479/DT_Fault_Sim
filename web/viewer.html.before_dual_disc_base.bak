@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TMFSS Macro | Digital Twin</title>
+<style>
+:root{color-scheme:dark;--bg:#090e15;--panel:#101a27;--panel2:#142234;--line:#26394e;--text:#e6edf5;--muted:#91a4ba;--accent:#ff653b;--cyan:#62c9dd;--green:#8de2bd;--yellow:#ffcc7a;--danger:#ff8e85}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select{font:inherit}button{cursor:pointer;border:1px solid #3b536d;background:#1d3046;color:var(--text);border-radius:7px;padding:10px 12px}button:hover{background:#29425e}button:disabled{opacity:.55;cursor:wait}input,select{width:100%;background:#101b2a;color:var(--text);border:1px solid #344a62;border-radius:7px;padding:10px;min-width:0}input[type=range]{padding:0;accent-color:var(--accent)}label{display:block;color:#cbd6e3;font-size:12px;margin:12px 0 6px}h1,h2,h3,p{margin-top:0}h1{font-size:17px;letter-spacing:.08em;margin:0;font-weight:750}h2{font-size:14px;letter-spacing:.04em;margin:0 0 12px;text-transform:uppercase}h3{font-size:13px;margin:0 0 8px}.muted{color:var(--muted);font-size:12px}.eyebrow{color:var(--accent);font-weight:750;font-size:10px;text-transform:uppercase;letter-spacing:.16em}.topbar{min-height:70px;padding:13px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;background:#101a27;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:12px}.brandmark{width:4px;height:38px;background:var(--accent);border-radius:3px}.topstatus{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px;text-align:right}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px}.wrap{max-width:1800px;margin:auto;padding:14px;display:grid;gap:14px}.topgrid{display:grid;grid-template-columns:minmax(0,1fr) 335px;gap:14px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0}.panel-head{padding:13px 15px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}.stage{height:480px;position:relative;background:radial-gradient(ellipse at 50% 55%,#14243a 0,#0b131f 72%)}#viewport{position:absolute;inset:0}#viewport canvas{display:block;width:100%;height:100%}.stage-badge{position:absolute;top:12px;left:12px;padding:6px 9px;border:1px solid #344a62;border-radius:6px;background:#0b1420cf;color:#c1d1e2;font-size:10px;letter-spacing:.08em;text-transform:uppercase;pointer-events:none}.stage-help{position:absolute;bottom:11px;left:12px;color:#8298b1;font-size:11px;pointer-events:none}.sidepad{padding:15px}.pill{display:inline-flex;align-items:center;gap:6px;background:#1b2a3b;border:1px solid #334960;border-radius:20px;padding:4px 8px;font-size:10px;color:#b8cbdf}.pills{display:flex;gap:6px;flex-wrap:wrap}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.stat{padding:13px;background:#111d2b;border:1px solid var(--line);border-radius:9px;min-width:0}.stat .name{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}.stat .value{font-size:22px;font-weight:730;letter-spacing:-.04em;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stat .unit{font-size:11px;color:var(--muted);font-weight:500;letter-spacing:0}.simgrid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px}.controls{padding:15px}.primary{background:var(--accent);border-color:var(--accent);color:#111923;font-weight:800}.primary:hover{background:#ff825e}.btnrow{display:flex;gap:8px;margin-top:13px}.btnrow>*{flex:1}.rpm-row{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:10px;align-items:center}.range-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;margin-top:5px}.chartgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.chartpanel{padding:13px;min-width:0}.chart-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.chart-title strong{font-size:12px}.chart{width:100%;height:240px;display:block}.basis{padding:11px 12px;background:#111e2b;border-left:3px solid var(--cyan);border-radius:5px;font-size:12px;color:#b8c8d9;margin-top:12px}.basis.warn{border-left-color:var(--yellow)}.parts-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.subpanel{padding:15px}.specgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.spec{padding:10px;border:1px solid var(--line);border-radius:7px;background:#0e1723}.spec .k{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}.spec .v{font-size:12px;margin-top:4px;font-weight:650}.formrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.dim-actions{display:flex;gap:8px;align-items:center;margin-top:12px}.dim-actions button{flex:1}.note{font-size:11px;color:var(--muted);line-height:1.5}.result{font-size:12px;margin-top:10px;color:var(--green);overflow-wrap:anywhere}.result.error{color:var(--danger)}.foot{padding:8px 2px 16px;color:#7489a1;font-size:11px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.subhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}.accent-line{height:2px;width:22px;background:var(--accent)}.hidden{display:none!important}
+@media(max-width:1050px){.topgrid{grid-template-columns:minmax(0,1fr) 300px}.simgrid{grid-template-columns:260px minmax(0,1fr)}.chartgrid{grid-template-columns:1fr}.stage{height:420px}}
+@media(max-width:760px){.wrap{padding:9px}.topgrid,.simgrid,.parts-grid{grid-template-columns:1fr}.stage{height:380px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.topbar{padding:12px}.topstatus{max-width:145px}.chart{height:215px}.sidepad{padding:13px}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><div class="brandmark"></div><div><div class="eyebrow">TIERA · Machinery fault signature simulation</div><h1>TMFSS MACRO / DIGITAL TWIN</h1><div class="muted">CAD geometry · Operating parameters · Vibration analytics</div></div></div>
+  <div class="topstatus"><div><span class="dot" id="healthDot"></span><span id="systemStatus">Connecting to simulation backend…</span><div class="muted" id="clockNote">Local engineering prototype</div></div></div>
+</header>
+<main class="wrap">
+  <section class="topgrid">
+    <div class="panel">
+      <div class="panel-head"><div><h2>3D machine assembly</h2><div class="muted">STEP-derived triangle mesh · interactive inspection</div></div><span class="pill" id="modelPill">Loading CAD index</span></div>
+      <div class="stage"><div id="viewport"></div><div class="stage-badge">3D CAD PREVIEW · STL</div><div class="stage-help">Drag: orbit · Scroll: zoom · Right-drag: pan</div></div>
+    </div>
+    <aside class="panel">
+      <div class="panel-head"><div><h2>Model inspector</h2><div class="muted">Imported CAD components</div></div></div>
+      <div class="sidepad">
+        <label for="modelSelect">Preview component</label><select id="modelSelect"><option value="Fault_Simluator_Assembly">Full assembly</option></select>
+        <div class="btnrow"><button id="resetCamera">Reset view</button><button id="wireframe">Wireframe</button></div>
+        <div style="margin-top:16px" class="subhead"><span class="accent-line"></span><h3>Measured mesh extents</h3></div>
+        <div class="specgrid">
+          <div class="spec"><div class="k">X extent</div><div class="v" id="extentX">—</div></div>
+          <div class="spec"><div class="k">Y extent</div><div class="v" id="extentY">—</div></div>
+          <div class="spec"><div class="k">Z extent</div><div class="v" id="extentZ">—</div></div>
+          <div class="spec"><div class="k">Parts / solids</div><div class="v" id="solidCount">—</div></div>
+        </div>
+        <p class="note" style="margin-top:10px">Extents are from imported mesh geometry. The model's STEP unit metadata and variant should be verified before treating these values as millimetres.</p>
+      </div>
+    </aside>
+  </section>
+
+  <section class="stats" aria-label="Simulation metrics">
+    <div class="stat"><div class="name">Vibration RMS</div><div class="value" id="metricRms">—</div><div class="unit">arbitrary units</div></div>
+    <div class="stat"><div class="name">Peak amplitude</div><div class="value" id="metricPeak">—</div><div class="unit">absolute peak</div></div>
+    <div class="stat"><div class="name">Crest factor</div><div class="value" id="metricCrest">—</div><div class="unit">peak / RMS</div></div>
+    <div class="stat"><div class="name">Dominant frequency</div><div class="value" id="metricFreq">—</div><div class="unit">Hz</div></div>
+  </section>
+
+  <section class="simgrid">
+    <aside class="panel">
+      <div class="panel-head"><div><h2>Operating setup</h2><div class="muted">Configure a simulation run</div></div></div>
+      <div class="controls">
+        <label for="faultSelect">Condition / experiment</label>
+        <select id="faultSelect">
+          <optgroup label="Reference plot conditions">
+            <option value="healthy">Healthy</option>
+            <option value="single_plane_unbalance">Unbalance — single plane</option>
+            <option value="different_plane_unbalance">Unbalance — different / dual plane</option>
+          </optgroup>
+          <optgroup label="Brochure experiment catalogue">
+            <option value="misalignment">Shaft misalignment</option>
+            <option value="bent_shaft">Bent shaft</option>
+            <option value="cracked_shaft">Cracked shaft</option>
+            <option value="foundation_looseness">Foundation / mechanical looseness</option>
+            <option value="bearing_fault">Bearing fault</option>
+            <option value="bearing_wear">Bearing wear / clearance</option>
+            <option value="rubbing">Rotor rubbing</option>
+            <option value="belt_misalignment">Belt drive / belt misalignment</option>
+            <option value="gearbox_fault">Gearbox fault</option>
+            <option value="blade_pass">Blade pass / eccentric blade</option>
+            <option value="motor_electrical_fault">Induction motor electrical fault</option>
+            <option value="pump_cavitation">Pump cavitation</option>
+            <option value="reciprocating_mechanism">Reciprocating mechanism</option>
+            <option value="shaft_resonance">Shaft resonance (demonstration)</option>
+          </optgroup>
+        </select>
+        <label for="rpmRange">Shaft speed <strong id="rpmReadout">1500 RPM</strong></label>
+        <div class="rpm-row"><input id="rpmRange" type="range" min="1000" max="5000" step="100" value="1500"><input id="rpmNumber" type="number" min="1000" max="5000" step="100" value="1500" aria-label="RPM"></div>
+        <div class="range-labels"><span>1000 RPM</span><span>Brochure maximum: 5000 RPM</span></div>
+        <div class="btnrow"><button class="primary" id="runSimulation">Run simulation</button><button id="resetSimulation">Reset</button></div>
+        <div id="conditionDescription" class="basis" style="margin-top:12px">Choose a condition to inspect its model assumptions.</div>
+        <div id="dataBasis" class="basis warn">Signals are synthetic demonstrations, not measured sensor readings.</div>
+      </div>
+    </aside>
+    <div class="chartgrid">
+      <section class="panel chartpanel"><div class="chart-title"><strong>Time-domain vibration</strong><span class="pill">1.0 s window</span></div><canvas id="waveChart" class="chart" aria-label="Vibration time chart"></canvas><div class="muted">Time (s) · amplitude (arbitrary units)</div></section>
+      <section class="panel chartpanel"><div class="chart-title"><strong>Frequency spectrum (FFT)</strong><span class="pill">0–2000 Hz</span></div><canvas id="fftChart" class="chart" aria-label="Vibration frequency chart"></canvas><div class="muted">Frequency (Hz) · amplitude (arbitrary units)</div></section>
+    </div>
+  </section>
+
+  <section class="parts-grid">
+    <section class="panel subpanel">
+      <div class="subhead"><span class="accent-line"></span><h2>CAD dimension editor</h2></div>
+      <p class="note">Select an individual imported STEP part and enter target bounding-box extents. This applies axis scaling to a copy of the solid; it does not edit feature history or independently resize holes, seats, or threads.</p>
+      <label for="partToModify">Source STEP part</label><select id="partToModify"><option value="FS_P1">FS_P1</option><option value="FS_P2">FS_P2</option><option value="FS_P3">FS_P3 — shaft-like part</option><option value="Motor">Motor</option><option value="Part4_FS">Part4_FS</option></select>
+      <div class="formrow"><div><label for="targetX">Target X</label><input id="targetX" type="number" min="0.001" step="any" placeholder="Keep original"></div><div><label for="targetY">Target Y</label><input id="targetY" type="number" min="0.001" step="any" placeholder="Keep original"></div><div><label for="targetZ">Target Z</label><input id="targetZ" type="number" min="0.001" step="any" placeholder="Keep original"></div></div>
+      <div class="dim-actions"><button class="primary" id="applyDimensions">Apply dimensions & preview</button><button id="clearDimensions">Clear fields</button></div>
+      <div id="dimensionResult" class="result">Original STEP files are kept unchanged. Output units are written as millimetres by the current exporter; verify source units before engineering use.</div>
+    </section>
+    <section class="panel subpanel">
+      <div class="subhead"><span class="accent-line"></span><h2>Brochure reference specifications</h2></div>
+      <div class="specgrid">
+        <div class="spec"><div class="k">Maximum speed</div><div class="v">5000 RPM</div></div>
+        <div class="spec"><div class="k">Motor</div><div class="v">1 HP · 3-phase AC</div></div>
+        <div class="spec"><div class="k">Power input</div><div class="v">230 V AC · 50 Hz · single-phase</div></div>
+        <div class="spec"><div class="k">Shaft options</div><div class="v">20 mm and 15 mm TGP stainless steel</div></div>
+        <div class="spec"><div class="k">Base (approx.)</div><div class="v">1200 × 500 × 25 mm</div></div>
+        <div class="spec"><div class="k">Hardware / safety</div><div class="v">Dual rotor discs, bearing blocks, sensor mounts, acrylic cover, emergency stop</div></div>
+      </div>
+      <p class="note" style="margin-top:11px">Source: TMFSS Macro Rev. 2024 brochure, specifications page. The current STEP assembly has been measured independently; its variant and units must be checked before reconciling CAD extents to these brochure values.</p>
+    </section>
+  </section>
+  <footer class="foot"><span>TMFSS Digital Twin · Prototype build 1.0</span><span>Use for learning and simulation only; not a certified diagnostic system.</span></footer>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const $ = id => document.getElementById(id);
+const viewport = $('viewport');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0b1420');
+const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 1e7);
+camera.position.set(300, 250, 420);
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:false});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+viewport.appendChild(renderer.domElement);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+scene.add(new THREE.HemisphereLight(0xe6f1ff, 0x23354a, 2.0));
+const keyLight = new THREE.DirectionalLight(0xffffff, 2.3); keyLight.position.set(250,450,380); scene.add(keyLight);
+const fillLight = new THREE.DirectionalLight(0x7cb8db, 0.8); fillLight.position.set(-300,100,-200); scene.add(fillLight);
+const grid = new THREE.GridHelper(1000, 40, 0x344b63, 0x1e3044); scene.add(grid);
+const loader = new STLLoader();
+let activeMesh = null, wire = false, modelCatalog = [];
+let lastSimulation = null;
+
+function resize3D(){const rect=viewport.getBoundingClientRect();const w=Math.max(1,rect.width),h=Math.max(1,rect.height);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+new ResizeObserver(resize3D).observe(viewport);resize3D();
+
+function frame(object){
+  const box = new THREE.Box3().setFromObject(object);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const max = Math.max(size.x,size.y,size.z,1);
+  controls.target.copy(center);
+  camera.position.set(center.x+max*1.35,center.y+max*0.95,center.z+max*1.55);
+  camera.near=Math.max(max/100000,0.001);camera.far=max*100;camera.updateProjectionMatrix();controls.update();
+  $('extentX').textContent=size.x.toFixed(3);$('extentY').textContent=size.y.toFixed(3);$('extentZ').textContent=size.z.toFixed(3);
+  const current=$('modelSelect').value;
+  const meta=modelCatalog.find(m=>m.name===current);
+  $('solidCount').textContent=meta?.kind==='assembly'?'Assembly':'1 mesh';
+  $('modelPill').textContent=meta?.kind==='assembly'?'FULL ASSEMBLY':'COMPONENT';
+}
+function loadMesh(name){
+  $('systemStatus').textContent='Loading '+name.replaceAll('_',' ')+'…';
+  loader.load(`/meshes/${encodeURIComponent(name)}.stl?v=${Date.now()}`, geometry=>{
+    geometry.computeVertexNormals();
+    if(activeMesh){scene.remove(activeMesh);activeMesh.geometry.dispose();activeMesh.material.dispose();}
+    activeMesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:'#8ba9c8',metalness:0.32,roughness:0.52,wireframe:wire}));
+    scene.add(activeMesh);frame(activeMesh);$('systemStatus').textContent='CAD model loaded';$('healthDot').style.background='var(--green)';
+  },undefined,error=>{console.error(error);$('systemStatus').textContent='Mesh load failed';$('healthDot').style.background='var(--danger)';});
+}
+function renderModels(items){
+  modelCatalog=items;
+  const select=$('modelSelect'), before=select.value;
+  select.innerHTML='';
+  items.forEach(m=>select.add(new Option(m.label,m.name)));
+  select.value=items.some(m=>m.name===before)?before:(items.find(m=>m.kind==='assembly')?.name||items[0]?.name||'');
+  if(select.value)loadMesh(select.value);
+}
+$('modelSelect').addEventListener('change',()=>loadMesh($('modelSelect').value));
+$('resetCamera').addEventListener('click',()=>{if(activeMesh)frame(activeMesh);});
+$('wireframe').addEventListener('click',()=>{wire=!wire;if(activeMesh)activeMesh.material.wireframe=wire;$('wireframe').textContent=wire?'Solid view':'Wireframe';});
+
+function drawChart(canvas, xs, ys, xLabel, colour, maxX=null){
+  const ctx=canvas.getContext('2d');
+  const rect=canvas.getBoundingClientRect();
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=Math.max(1,Math.round(rect.width*dpr));canvas.height=Math.max(1,Math.round(rect.height*dpr));
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const w=rect.width,h=rect.height,left=44,right=12,top=12,bottom=30,pw=w-left-right,ph=h-top-bottom;
+  ctx.clearRect(0,0,w,h);ctx.fillStyle='#101a27';ctx.fillRect(0,0,w,h);
+  if(!xs?.length||!ys?.length){ctx.fillStyle='#8398af';ctx.font='12px system-ui';ctx.fillText('Run a simulation to plot signal data',left+10,h/2);return;}
+  const xmin=Math.min(...xs), xmax=maxX??Math.max(...xs);
+  let ymin=Math.min(...ys), ymax=Math.max(...ys);
+  if(ymin===ymax){ymin-=1;ymax+=1;} const pad=(ymax-ymin)*0.1;ymin-=pad;ymax+=pad;
+  const X=v=>left+(v-xmin)/(xmax-xmin||1)*pw;
+  const Y=v=>top+(ymax-v)/(ymax-ymin)*ph;
+  ctx.strokeStyle='#273b50';ctx.lineWidth=1;ctx.fillStyle='#879bb1';ctx.font='10px system-ui';ctx.textAlign='right';ctx.textBaseline='middle';
+  for(let i=0;i<=4;i++){const y=top+i*ph/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(left+pw,y);ctx.stroke();const value=ymax-i*(ymax-ymin)/4;ctx.fillText(value.toFixed(3),left-6,y);}
+  ctx.textAlign='center';ctx.textBaseline='top';
+  for(let i=0;i<=4;i++){const x=left+i*pw/4;ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,top+ph);ctx.stroke();ctx.fillText((xmin+i*(xmax-xmin)/4).toFixed(xLabel==='Time (s)'?2:0),x,top+ph+7);}
+  ctx.strokeStyle=colour;ctx.lineWidth=1.25;ctx.beginPath();
+  for(let i=0;i<xs.length;i++){const px=X(xs[i]),py=Y(ys[i]);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}
+  ctx.stroke();
+  ctx.fillStyle='#a6b8cb';ctx.font='10px system-ui';ctx.textAlign='center';ctx.fillText(xLabel,left+pw/2,h-12);
+}
+function resizeCharts(){if(lastSimulation)drawSimulationCharts(lastSimulation);}
+window.addEventListener('resize',()=>{resize3D();resizeCharts();});
+function drawSimulationCharts(data){
+  drawChart($('waveChart'),data.waveform.time,data.waveform.value,'Time (s)','#62c9dd');
+  drawChart($('fftChart'),data.spectrum.frequency,data.spectrum.amplitude,'Frequency (Hz)','#ff653b',2000);
+}
+function setMetric(id,value,digits=4){$(id).textContent=Number.isFinite(Number(value))?Number(value).toFixed(digits):'—';}
+function syncRpm(value){const clamped=Math.min(5000,Math.max(1000,Number(value)||1500));$('rpmRange').value=clamped;$('rpmNumber').value=clamped;$('rpmReadout').textContent=`${clamped} RPM`;}
+$('rpmRange').addEventListener('input',e=>syncRpm(e.target.value));$('rpmNumber').addEventListener('change',e=>syncRpm(e.target.value));
+const faultHelp={
+ healthy:'Baseline signal with small rotational components and background noise.',
+ single_plane_unbalance:'Reference condition: strongest component is modelled at 1× shaft frequency.',
+ different_plane_unbalance:'Reference category: phase-shifted 1× response and additional harmonic content.',
+ misalignment:'Synthetic 2×-dominant example. Real signatures vary with coupling, load and measurement location.',
+ bent_shaft:'Synthetic 1× and harmonic response.', cracked_shaft:'Synthetic subharmonic and harmonic response; not a crack-specific calibrated model.',
+ foundation_looseness:'Synthetic periodic impacts; actual structure response is unknown.', bearing_fault:'Impact/resonance proxy. True bearing frequencies require bearing geometry and rolling-element count.',
+ bearing_wear:'Illustrative impact and broadband-noise increase.', rubbing:'Illustrative nonlinear contact signature.', belt_misalignment:'Modulated shaft response; belt speed and pulley diameters are not supplied.',
+ gearbox_fault:'Illustrative gear-mesh tone using an assumed 20-tooth mesh order.', blade_pass:'Illustrative six-blade pass frequency; actual blade count must be verified.',
+ motor_electrical_fault:'Illustrative 50 Hz supply-related components based on brochure supply information.',
+ pump_cavitation:'Illustrative noisy bursts; no pump measurements supplied.', reciprocating_mechanism:'Repeated impact proxy at a rotationally related cycle rate.',
+ shaft_resonance:'Demonstration mode at 60 Hz only; actual natural frequency must be measured.'
+};
+$('faultSelect').addEventListener('change',()=>{$('conditionDescription').textContent=faultHelp[$('faultSelect').value]||'';});
+
+async function runSimulation(){
+  const button=$('runSimulation');button.disabled=true;button.textContent='Simulating…';
+  $('dataBasis').textContent='Generating synthetic vibration signal…';$('dataBasis').classList.add('warn');
+  try{
+    const response=await fetch('/api/simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fault:$('faultSelect').value,rpm:Number($('rpmNumber').value)})});
+    const data=await response.json();if(!response.ok)throw new Error(data.detail||'Simulation request failed');
+    lastSimulation=data;drawSimulationCharts(data);
+    setMetric('metricRms',data.metrics.rms,4);setMetric('metricPeak',data.metrics.peak,4);setMetric('metricCrest',data.metrics.crest_factor,3);setMetric('metricFreq',data.metrics.dominant_frequency_hz,2);
+    const meta=data.metadata;
+    $('dataBasis').textContent=meta.reference_note+' This run is not measured sensor data.';
+    $('dataBasis').classList.toggle('warn',!meta.reference_supported);
+    $('systemStatus').textContent=`Simulation complete · ${meta.rpm} RPM`;
+    let link=$('csvLink');if(!link){link=document.createElement('a');link.id='csvLink';link.className='pill';link.style.marginTop='8px';link.style.display='inline-flex';$('dataBasis').insertAdjacentElement('afterend',link);}
+    link.href=data.csv_url;link.download=data.csv_name;link.textContent='Download run CSV';
+  }catch(error){console.error(error);$('dataBasis').textContent='Simulation error: '+error.message;$('dataBasis').classList.add('warn');}
+  finally{button.disabled=false;button.textContent='Run simulation';}
+}
+$('runSimulation').addEventListener('click',runSimulation);
+$('resetSimulation').addEventListener('click',()=>{syncRpm(1500);$('faultSelect').value='healthy';$('conditionDescription').textContent=faultHelp.healthy;runSimulation();});
+
+$('clearDimensions').addEventListener('click',()=>['targetX','targetY','targetZ'].forEach(id=>$(id).value=''));
+$('applyDimensions').addEventListener('click',async()=>{
+  const button=$('applyDimensions'),out=$('dimensionResult');button.disabled=true;out.classList.remove('error');out.textContent='Importing source STEP and modifying geometry…';
+  const payload={part:$('partToModify').value};let count=0;
+  for(const [id,key] of [['targetX','x_length'],['targetY','y_length'],['targetZ','z_length']]){
+    const raw=$(id).value.trim();if(raw==='')continue;const val=Number(raw);
+    if(!Number.isFinite(val)||val<=0){out.classList.add('error');out.textContent='Enter positive dimensions, or leave the field blank.';button.disabled=false;return;}
+    payload[key]=val;count++;
+  }
+  if(count===0){out.classList.add('error');out.textContent='Enter at least one target dimension.';button.disabled=false;return;}
+  try{
+    const response=await fetch('/api/modify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const result=await response.json();if(!response.ok)throw new Error(result.detail||'Dimension modification failed');
+    out.textContent=`Exported ${result.step_url}. Actual extents: X ${result.new_dimensions.x.toFixed(3)}, Y ${result.new_dimensions.y.toFixed(3)}, Z ${result.new_dimensions.z.toFixed(3)}. `;
+    const a=document.createElement('a');a.href=result.step_url;a.textContent='Download modified STEP';a.style.color='#8de2bd';a.style.marginLeft='5px';out.appendChild(a);
+    const items=modelCatalog.filter(m=>m.name!==result.modified_name);items.push({name:result.modified_name,label:result.modified_name.replaceAll('_',' '),kind:'part'});renderModels(items);$('modelSelect').value=result.modified_name;loadMesh(result.modified_name);
+  }catch(error){console.error(error);out.classList.add('error');out.textContent='Error: '+error.message;}
+  finally{button.disabled=false;}
+});
+
+async function init(){
+  try{
+    const [healthRes,modelsRes,metaRes]=await Promise.all([fetch('/health'),fetch('/api/models'),fetch('/api/metadata')]);
+    const health=await healthRes.json();const modelsData=await modelsRes.json();const metadata=await metaRes.json();
+    $('systemStatus').textContent=health.status==='ok'?'Backend online · ready':'Backend status unknown';
+    $('clockNote').textContent=`${metadata.brochure.product} · max ${metadata.brochure.maximum_rpm} RPM`;
+    renderModels(modelsData.models||[]);
+    $('conditionDescription').textContent=faultHelp[$('faultSelect').value];
+    await runSimulation();
+  }catch(error){console.error(error);$('systemStatus').textContent='Backend connection failed';$('healthDot').style.background='var(--danger)';}
+}
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}
+animate();
+init();
+</script>
+</body>
+</html>

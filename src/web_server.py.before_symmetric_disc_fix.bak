@@ -1,0 +1,192 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from pathlib import Path
+import re
+
+import cadquery as cq
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from src.signal_engine import FAULTS, REFERENCE_RPMS, simulate_signal
+
+ROOT = Path(__file__).resolve().parents[1]
+CAD_DIR = ROOT / "l"
+WEB_DIR = ROOT / "web"
+OUTPUT_DIR = ROOT / "outputs"
+MESH_DIR = OUTPUT_DIR / "meshes"
+STEP_DIR = OUTPUT_DIR / "modified_step"
+RUN_DIR = OUTPUT_DIR / "runs"
+
+for directory in (MESH_DIR, STEP_DIR, RUN_DIR):
+    directory.mkdir(parents=True, exist_ok=True)
+
+PARTS = {
+    "FS_P1": "FS_P1.STEP",
+    "FS_P2": "FS_P2.STEP",
+    "FS_P3": "FS_P3.STEP",
+    "Motor": "Motor.STEP",
+    "Part4_FS": "Part4_FS.STEP",
+}
+ASSEMBLY_NAME = "Fault_Simluator_Assembly_DualDisc_Base"
+
+BROCHURE = {
+    "product": "TIERA TMFSS Macro Series",
+    "maximum_rpm": 5000,
+    "motor": "1 HP, 3-phase AC motor with adjustable drive/controller (brochure description)",
+    "power_input": "230 V AC, single-phase, 50 Hz",
+    "shaft_options": ["20 mm TGP stainless-steel shaft", "15 mm TGP stainless-steel shaft"],
+    "base_approx_mm": [1200, 500, 25],
+    "rotors": "Two anodized aluminium rotor discs with peripheral holes for unbalance weights",
+    "support": "Two bearing blocks; adaptable bearing housings; sensor mounting points described in brochure",
+    "safety": "Acrylic safety cover and emergency stop described in brochure",
+    "source_note": "TMFSS Macro Rev. 2024 brochure. These are brochure specifications; verify that the imported CAD belongs to the same model/variant before enforcing them on geometry.",
+}
+
+app = FastAPI(title="TMFSS Macro Digital Twin", version="1.0.0")
+app.mount("/meshes", StaticFiles(directory=MESH_DIR), name="meshes")
+app.mount("/runs", StaticFiles(directory=RUN_DIR), name="runs")
+app.mount("/step-files", StaticFiles(directory=STEP_DIR), name="step-files")
+
+
+class SimulationRequest(BaseModel):
+    fault: str = Field(default="healthy")
+    rpm: int = Field(default=1500, ge=1000, le=5000)
+
+
+class DimensionRequest(BaseModel):
+    part: str
+    x_length: float | None = Field(default=None, gt=0, le=100000)
+    y_length: float | None = Field(default=None, gt=0, le=100000)
+    z_length: float | None = Field(default=None, gt=0, le=100000)
+
+
+@app.get("/")
+def index():
+    return FileResponse(WEB_DIR / "viewer.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "service": "TMFSS Macro Digital Twin", "version": "1.0.0"}
+
+
+@app.get("/api/metadata")
+def metadata():
+    return {
+        "brochure": BROCHURE,
+        "faults": FAULTS,
+        "reference_rpms": REFERENCE_RPMS,
+        "sample_rate_hz": 10000,
+        "duration_s": 1.0,
+        "warning": "Signals are synthetic demonstrations, not sensor readings or validated condition diagnoses.",
+    }
+
+
+def _mesh_dimension(name: str) -> dict | None:
+    mesh_path = MESH_DIR / f"{name}.stl"
+    if not mesh_path.is_file():
+        return None
+    # Mesh dimensions are sufficient for the viewer; CAD modification imports original STEP below.
+    try:
+        import trimesh
+        mesh = trimesh.load(str(mesh_path), force="mesh")
+        extents = [float(v) for v in mesh.bounding_box.extents]
+    except Exception:
+        extents = None
+    return {"name": name, "label": name.replace("_", " "), "kind": "assembly" if "Assembly" in name else "part", "dimensions": extents}
+
+
+@app.get("/api/models")
+def models():
+    items = []
+    for path in sorted(MESH_DIR.glob("*.stl")):
+        result = _mesh_dimension(path.stem)
+        if result:
+            items.append(result)
+    # Put the full imported assembly first, if present.
+    items.sort(key=lambda item: (item["name"] != ASSEMBLY_NAME, item["name"]))
+    return {"models": items}
+
+
+@app.post("/api/simulate")
+def simulate(request: SimulationRequest):
+    try:
+        result = simulate_signal(request.fault, request.rpm)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    filename = f"run_{timestamp}_{request.fault}_{request.rpm}rpm.csv"
+    csv_path = RUN_DIR / filename
+    result.dataframe.to_csv(csv_path, index=False)
+
+    return {
+        "waveform": result.waveform,
+        "spectrum": result.spectrum,
+        "metrics": result.metrics,
+        "metadata": result.metadata,
+        "csv_url": f"/runs/{filename}",
+        "csv_name": filename,
+    }
+
+
+@app.post("/api/modify")
+def modify_dimensions(request: DimensionRequest):
+    if request.part not in PARTS:
+        raise HTTPException(status_code=400, detail="Choose an individual STEP part, not the full assembly.")
+    targets = {"x": request.x_length, "y": request.y_length, "z": request.z_length}
+    if all(value is None for value in targets.values()):
+        raise HTTPException(status_code=400, detail="Enter at least one target dimension.")
+    source = CAD_DIR / PARTS[request.part]
+    if not source.is_file():
+        raise HTTPException(status_code=404, detail=f"Source STEP file not found: {source.name}")
+
+    try:
+        shape = cq.importers.importStep(str(source)).val()
+        if shape.isNull():
+            raise ValueError("STEP import returned an empty shape.")
+        box = shape.BoundingBox()
+        old = {"x": box.xlen, "y": box.ylen, "z": box.zlen}
+        lows = {"x": box.xmin, "y": box.ymin, "z": box.zmin}
+        scales = {
+            axis: (targets[axis] / old[axis] if targets[axis] is not None else 1.0)
+            for axis in ("x", "y", "z")
+        }
+        sx, sy, sz = scales["x"], scales["y"], scales["z"]
+        xmin, ymin, zmin = lows["x"], lows["y"], lows["z"]
+        matrix = cq.Matrix([
+            [sx, 0, 0, xmin * (1 - sx)],
+            [0, sy, 0, ymin * (1 - sy)],
+            [0, 0, sz, zmin * (1 - sz)],
+            [0, 0, 0, 1],
+        ])
+        modified = shape.transformGeometry(matrix)
+        if modified.isNull():
+            raise ValueError("Transform generated an empty shape.")
+
+        stem = f"{request.part}_modified"
+        step_path = STEP_DIR / f"{stem}.STEP"
+        mesh_path = MESH_DIR / f"{stem}.stl"
+        # Source files in this project currently measure plausibly in mm, but verify STEP units before manufacturing.
+        modified.exportStep(str(step_path), unit="MM")
+        cq.exporters.export(modified, str(mesh_path), exportType="STL")
+        new_box = modified.BoundingBox()
+        new = {"x": new_box.xlen, "y": new_box.ylen, "z": new_box.zlen}
+        return {
+            "status": "success",
+            "part": request.part,
+            "modified_name": stem,
+            "original_dimensions": old,
+            "new_dimensions": new,
+            "scale_factors": scales,
+            "mesh_url": f"/meshes/{stem}.stl",
+            "step_url": f"/step-files/{stem}.STEP",
+            "note": "Scales the imported solid along bounding-box axes; it does not edit the original feature history or preserve feature-specific dimensions such as hole diameters.",
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Dimension modification failed: {exc}") from exc

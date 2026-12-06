@@ -1,0 +1,10 @@
+# Kept in sync with requirements-final.txt for standard tooling.
+fastapi
+uvicorn[standard]
+numpy
+scipy
+pandas
+matplotlib
+cadquery
+trimesh
+httpx
