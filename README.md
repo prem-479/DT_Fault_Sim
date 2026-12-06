@@ -406,3 +406,4 @@ The software launch path is ready when the virtual environment can be recreated,
 The mechanical design is ready for manufacturing only after the true unit system, fit dimensions, mounting-hole pattern, coupling engagement, support contact areas, materials/tolerances, and safety provisions are verified against authoritative drawings and engineering analysis. Current simulation signals also remain uncalibrated until raw measured data are supplied.
 
 Keep these two release decisions separate: **software reproducibility is not the same as mechanical certification.**
+# DT_Fault_Sim
